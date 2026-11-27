@@ -12,22 +12,29 @@ tapeinooo の自分用 Android アプリ・ウィジェットを Claude Code で
 - ビルドは GitHub Actions で行う。Mac で手作業のビルド・リリースはしない（スマホから頼むだけで新しい版が出せるように）。
 - ワークフローは `templates/build.yml` をそのまま `.github/workflows/build.yml` に置く。
   - どのブランチへの push でもビルドする（壊れていないかの確認）。
-  - **main への push だけ** Releases に出す。タグは `v1.0.<通し番号>`、添付は `<リポジトリ名>-v1.0.<番号>.apk`、説明は変更の記録（コミットのメッセージ）。
+  - **main への push だけ** Releases に出す。タグは `v＋versionName`（ふつうは `v1.0.<通し番号>`）、添付は `<リポジトリ名>-<タグ>.apk`、説明は変更の記録（コミットのメッセージ）。
 - 変更の記録（コミットのメッセージ）は日本語で、何が変わったかが利用者に分かるように書く（そのまま更新の知らせに出る）。
 - Android の SDK は Claude Code の作業場所にないことが多い。ビルドが通るかは GitHub Actions の結果で確かめ、失敗したらログを読んで直す。
 
 ## 2. 版の番号（自動）
 
 - `versionCode` = GitHub Actions の通し番号、`versionName` = `1.0.<通し番号>`。手で上げない。
+- アプリの中の更新は、タグの versionName を数としてくらべる（「2.0.3」は「1.25」より新しい）。
 - `app/build.gradle.kts`：
 
 ```kotlin
-// GitHub Actions の実行番号を版の番号にする（Releases のタグ v1.0.<番号> と同じ）
+// GitHub Actions の実行番号を版の番号にする（Releases のタグは v＋versionName）
 val buildNumber = (project.findProperty("buildNumber") as String?)?.toIntOrNull() ?: 1
+// 前に手で番号を付けていたアプリだけ gradle.properties に書く（ふつうは書かない＝0 と 1）
+val versionOffset = (project.findProperty("versionOffset") as String?)?.toIntOrNull() ?: 0
+val versionMajor = (project.findProperty("versionMajor") as String?)?.toIntOrNull() ?: 1
+val appVersionName = "$versionMajor.0.$buildNumber"
+// build.yml がリリースのタグを作るのに使う
+tasks.register("printVersionName") { doLast { println(appVersionName) } }
 android {
     defaultConfig {
-        versionCode = buildNumber
-        versionName = "1.0.$buildNumber"
+        versionCode = buildNumber + versionOffset
+        versionName = appVersionName
     }
     buildFeatures { buildConfig = true }
 }
@@ -113,4 +120,5 @@ buildTypes {
 
 - 署名の鍵が変わると、一度アンインストールが要る（データが消える）。先にアプリのバックアップ（書き出し）をしてもらう。
 - Mac の debug 鍵（`~/.android/debug.keystore`、パスワード `android`、別名 `androiddebugkey`）で署名していたアプリは、その鍵をリポジトリに移せば鍵が変わらず、アンインストールせずに切り替えられる（Mac から入れてもらう必要がある）。
-- 版の番号を自動に切り替えるときは、今の versionCode より通し番号が小さいと更新できない。そのときは `-PbuildNumber` に足す数（例：`${{ github.run_number }} + 100`）を決めて、このルールの例外として CLAUDE.md に書く。
+- 版の番号を自動に切り替えるときは、今の versionCode・versionName より大きくする。`gradle.properties` に `versionOffset=100`（versionCode に足す）と `versionMajor=2`（versionName の頭）を書き、例外として CLAUDE.md に書く（例：weather-widget）。前の版のアプリの更新の仕組みが versionName をくらべていても、2.0.x は 1.xx より新しいと分かる。
+- アプリに今ある更新の仕組みがよく動いているなら、無理に部品を入れ替えなくてよい（動き＝起動時に知らせる・設定のいちばん上・自分で押して入れる、がそろっていればよい）。

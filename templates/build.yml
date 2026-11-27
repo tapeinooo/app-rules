@@ -26,7 +26,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          TAG="v1.0.${{ github.run_number }}"
+          NAME=$(./gradlew -q --no-daemon printVersionName -PbuildNumber=${{ github.run_number }} | tail -1)
+          TAG="v${NAME}"
           APK="${{ github.event.repository.name }}-${TAG}.apk"
           cp app/build/outputs/apk/release/app-release.apk "$APK"
           git log -1 --pretty=%B > notes.txt

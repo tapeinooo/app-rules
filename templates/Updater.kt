@@ -13,7 +13,7 @@ import java.net.URL
 
 /**
  * GitHub の Releases から新しい版を取ってきてインストールする（共通ルール「アプリの更新」の部品）。
- * <package> と <repo> を置き換える。タグは v1.0.<versionCode>（build.yml が付ける）。
+ * <package> と <repo> を置き換える。タグは v＋versionName（build.yml が付ける）。versionName を数としてくらべる。
  * 必要なもの：INTERNET・REQUEST_INSTALL_PACKAGES の権限、FileProvider（authorities = ${applicationId}.files、
  * cache-path）、build.gradle.kts の buildFeatures { buildConfig = true }。
  */
@@ -38,17 +38,28 @@ object Updater {
             c.disconnect()
         }
         val tag = j.getString("tag_name")
-        val code = tag.substringAfterLast('.').toIntOrNull() ?: return null
+        val code = 0 // くらべるのは versionName（下の isNewer）
         val assets = j.optJSONArray("assets") ?: return null
         val apk = (0 until assets.length()).map { assets.getJSONObject(it) }
             .firstOrNull { it.optString("name").endsWith(".apk") } ?: return null
         return Release(code, tag, apk.getString("browser_download_url"), j.optString("body"))
     }
 
+    /** "2.0.3" と "1.25" を数としてくらべる（a が新しければ true） */
+    fun isNewer(a: String, b: String): Boolean {
+        val x = a.split(".").map { it.toIntOrNull() ?: 0 }
+        val y = b.split(".").map { it.toIntOrNull() ?: 0 }
+        for (i in 0 until maxOf(x.size, y.size)) {
+            val d = x.getOrElse(i) { 0 } - y.getOrElse(i) { 0 }
+            if (d != 0) return d > 0
+        }
+        return false
+    }
+
     /** 確かめて、新しければ available に入れる。戻り値は画面に出す文 */
     fun check(): String = try {
         val r = latest()
-        if (r != null && r.code > BuildConfig.VERSION_CODE) {
+        if (r != null && isNewer(r.tag.removePrefix("v"), BuildConfig.VERSION_NAME)) {
             available.value = r
             "新しい版 ${r.tag} があります"
         } else {
