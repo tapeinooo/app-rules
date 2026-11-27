@@ -66,6 +66,7 @@ buildTypes {
 }
 ```
 
+- Google のログイン（Google タスクなど）を使うアプリは、Google Cloud に鍵の指紋（SHA-1）で登録してある。鍵を変えると読めなくなるので、特に鍵を変えない。
 - 縮小（R8）はオンにする（`isMinifyEnabled = true`、`isShrinkResources = true`、`templates/proguard-rules.pro`）。入れたあとに動かない所が出たら、keep の規則を足す。
 
 ## 4. アプリの中の更新（どのアプリも同じ作り）
