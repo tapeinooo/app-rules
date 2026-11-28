@@ -45,12 +45,19 @@ android {
 ## 3. 署名の鍵
 
 - アプリごとに専用の鍵を1つ作り、**ずっと同じ鍵**を使う（鍵が変わると上書きで更新できず、アンインストール＝データが消える）。
-- 鍵はリポジトリの `app/release.keystore` に置き、パスワードは `build.gradle.kts` に書く（自分用なので手軽さを優先。公開のリポジトリでは誰でも見られるが、偽のアプリを作られても自分のリポジトリには書き込めず、アプリは自分のリポジトリからしか更新を取らない）。
-- 作り方（Claude Code の作業場所で作ってよい）：
+- **鍵のファイルはリポジトリに入れない**（リポジトリは公開なので、入れると誰でも同じ署名のアプリを作れてしまう）。
+  - GitHub の Secret `RELEASE_KEYSTORE_B64`（鍵のファイルを base64 にしたもの）に置き、GitHub Actions がビルドの前に `app/release.keystore` を作る（`templates/build.yml`）。Secret がないときはビルドしない。
+  - `.gitignore` に `app/release.keystore` を書く。`git add -A` の前に、鍵のファイルが入っていないか確かめる。
+  - Mac の控えは `~/keys/<リポジトリ名>-release.keystore`。手元でビルドするときは、そこから `app/release.keystore` に写す。控えをなくすと二度と上書き更新できないので消さない。
+  - パスワードは `build.gradle.kts` に書いてよい（鍵のファイルがなければ使えないため）。
+- 作り方（Mac の Claude Code で。クラウドの作業場所では Secret を入れられないので、新しいアプリのときは利用者に Mac での作業を頼む）：
 
 ```sh
-keytool -genkeypair -v -keystore app/release.keystore -alias <名前> -keyalg RSA -keysize 2048 -validity 36500 \
+mkdir -p ~/keys && chmod 700 ~/keys
+keytool -genkeypair -v -keystore ~/keys/<リポジトリ名>-release.keystore -alias <名前> -keyalg RSA -keysize 2048 -validity 36500 \
   -storepass <パスワード> -keypass <パスワード> -dname "CN=<名前>"
+base64 -i ~/keys/<リポジトリ名>-release.keystore | tr -d '\n' | gh secret set RELEASE_KEYSTORE_B64 -R tapeinooo/<リポジトリ名>
+cp ~/keys/<リポジトリ名>-release.keystore app/release.keystore   # 手元でビルドするとき（コミットしない）
 ```
 
 ```kotlin
@@ -120,6 +127,7 @@ buildTypes {
 ## 8. 今あるアプリをこのルールに合わせるとき
 
 - 署名の鍵が変わると、一度アンインストールが要る（データが消える）。先にアプリのバックアップ（書き出し）をしてもらう。
-- Mac の debug 鍵（`~/.android/debug.keystore`、パスワード `android`、別名 `androiddebugkey`）で署名していたアプリは、その鍵をリポジトリに移せば鍵が変わらず、アンインストールせずに切り替えられる（Mac から入れてもらう必要がある）。
+- Mac の debug 鍵（`~/.android/debug.keystore`、パスワード `android`、別名 `androiddebugkey`）で署名していたアプリは、その鍵を Secret に入れれば鍵が変わらず、アンインストールせずに切り替えられる（Mac から入れてもらう必要がある）。ファイルの名前や置き場所が `app/release.keystore` と違うときは、Secret の名前と作る場所を build.yml で合わせ、例外として CLAUDE.md に書く（例：jw-habits・calendar-widget は `DEBUG_KEYSTORE_B64` → `app/debug.keystore`、clock-widget は `CLOCK_P12_B64` → `clock.p12`）。
+- 前に鍵をリポジトリに入れていたアプリは、`git rm --cached` で外して `.gitignore` に書き、Secret に移す（古い記録には残るが、鍵は変えない＝アンインストールしないほうを選ぶ）。
 - 版の番号を自動に切り替えるときは、今の versionCode・versionName より大きくする。`gradle.properties` に `versionOffset=100`（versionCode に足す）と `versionMajor=2`（versionName の頭）を書き、例外として CLAUDE.md に書く（例：weather-widget）。前の版のアプリの更新の仕組みが versionName をくらべていても、2.0.x は 1.xx より新しいと分かる。
 - アプリに今ある更新の仕組みがよく動いているなら、無理に部品を入れ替えなくてよい（動き＝起動時に知らせる・設定のいちばん上・自分で押して入れる、がそろっていればよい）。
