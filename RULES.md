@@ -127,7 +127,8 @@ buildTypes {
 ## 8. 今あるアプリをこのルールに合わせるとき
 
 - 署名の鍵が変わると、一度アンインストールが要る（データが消える）。先にアプリのバックアップ（書き出し）をしてもらう。
-- Mac の debug 鍵（`~/.android/debug.keystore`、パスワード `android`、別名 `androiddebugkey`）で署名していたアプリは、その鍵を Secret に入れれば鍵が変わらず、アンインストールせずに切り替えられる（Mac から入れてもらう必要がある）。ファイルの名前や置き場所が `app/release.keystore` と違うときは、Secret の名前と作る場所を build.yml で合わせ、例外として CLAUDE.md に書く（例：jw-habits・calendar-widget は `DEBUG_KEYSTORE_B64` → `app/debug.keystore`、clock-widget は `CLOCK_P12_B64` → `clock.p12`）。
+- **新しい鍵を作る前に、今入っている版（最後のリリースの APK）が何の鍵で署名されているかを必ず確かめる**（`apksigner verify --print-certs <apk>` の SHA-256 を、Mac の鍵とくらべる）。Mac で作っていたアプリは、ほとんど Mac の debug 鍵。確かめずに新しい鍵にすると、入っている版から更新できなくなる（weather-widget の v2.0.1〜2.0.3 で起きた）。
+- Mac の debug 鍵（`~/.android/debug.keystore`、パスワード `android`、別名 `androiddebugkey`）で署名していたアプリは、その鍵を Secret に入れれば鍵が変わらず、アンインストールせずに切り替えられる（Mac から入れてもらう必要がある）。ファイルの名前や置き場所が `app/release.keystore` と違うときは、Secret の名前と作る場所を build.yml で合わせ、例外として CLAUDE.md に書く（例：jw-habits・calendar-widget・weather-widget は `DEBUG_KEYSTORE_B64` → `app/debug.keystore`、clock-widget は `CLOCK_P12_B64` → `clock.p12`）。
 - 前に鍵をリポジトリに入れていたアプリは、`git rm --cached` で外して `.gitignore` に書き、Secret に移す（古い記録には残るが、鍵は変えない＝アンインストールしないほうを選ぶ）。
 - 版の番号を自動に切り替えるときは、今の versionCode・versionName より大きくする。`gradle.properties` に `versionOffset=100`（versionCode に足す）と `versionMajor=2`（versionName の頭）を書き、例外として CLAUDE.md に書く（例：weather-widget）。前の版のアプリの更新の仕組みが versionName をくらべていても、2.0.x は 1.xx より新しいと分かる。
 - アプリに今ある更新の仕組みがよく動いているなら、無理に部品を入れ替えなくてよい（動き＝起動時に知らせる・設定のいちばん上・自分で押して入れる、がそろっていればよい）。
